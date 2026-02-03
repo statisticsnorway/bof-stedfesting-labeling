@@ -1,0 +1,14 @@
+<View>
+  <Labels name="label" toName="text">
+    <Label value="gatenavn" background="#ff3d33"/>
+    <Label value="husnummer" background="#53d30d"/>
+    <Label value="husbokstav" background="#ffe66b"/>
+    <Label value="postboks" background="#00ad90"/>
+    <Label value="bruksenhet" background="#0d17a0"/>
+    <Label value="adressat person" background="#e15ff2"/>
+    <Label value="adressat bedrift" background="#a00d39"/>
+    <Label value="bygning" background="#0d17a0"/>
+    <Label value="sted" background="#5CDBD3"/>
+  </Labels>
+  <Text name="text" value="$text"/>
+</View>

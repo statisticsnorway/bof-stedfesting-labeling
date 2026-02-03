@@ -1,54 +1,91 @@
+import json
+from pathlib import Path
 import re
 import spacy
 import duckdb
-from spacy.tokens import DocBin
+from my_ml_backend.model import Annotation, Task
 
+N_SAMPLE = 4
+SEED = 0.5
 
 query = r"""
 WITH 
-    uttrekk as (
+    uttrek as (
         SELECT 
-            concat_ws(e'\n', situttakk.f_adr1, situttakk.f_adr2, situttakk.f_adr3) as "oppgitt adresse", 
+            situttak.orgnrbed,
+            concat_ws(' ', situttak.navn, situttak.karakt) as "bedriftsnavn"
+            concat_ws(e'\n', situttak.f_adr1, situttak.f_adr2, situttak.f_adr3) as "oppgitt adresse", 
             stedfestet.gatenavn as "funnet gatenavn", 
             stedfestet.kobling[0:1] as kobling,
-            situttakk."sn2025_1"[0:4] "næringsgruppe n3",
+            situttak."sn2025_1"[0:4] "næringsgruppe n3",
             regexp_matches("oppgitt adresse", '^(?:c[\/\\.]?o|℅|ved|att)\b|^v[\/\\.]') as "innholder motager",
         FROM
             '/buckets/shared/vof/situttak/vof-situasjonsuttak_data/klargjorte-data/parquet/vof-situasjonsuttak_p2026-01_v1.parquet' 
-            AS situttakk
+            AS situttak
         JOIN
             '/buckets/shared/vof/stedfesting/klargjorte-data/parquet/stedfesting-situasjonsuttak_p2026-01_v1.parquet'
             AS stedfestet
-            ON situttakk.orgnrbed=stedfestet.orgnrbed
+            ON situttak.orgnrbed=stedfestet.orgnrbed
         WHERE
-            situttakk.status = 'B' and situttakk.rectype = '2' 
+            situttak.status = 'B' and situttak.rectype = '2' and (situttak.f_adr1 != '' or situttak.f_adr1 not Null)
     ), ranked as(
         SELECT *,
                 ROW_NUMBER() OVER (
                 PARTITION BY ("kobling", "næringsgruppe n3", "innholder motager")
-                ORDER BY random(123)
+                ORDER BY random()
             ) AS rank
+        FROM uttrek
     )
-SELECT * FROM ranked WHERE rank <= 5
+SELECT orgnrbed, "oppgitt adresse", "funnet gatenavn", "bedriftsnavn" FROM ranked WHERE rank <= ?
 """
 
-result = duckdb.query(query)
+duckdb.execute("SELECT SETSEED(?)", parameters=[SEED])
+result = duckdb.execute(query, parameters=[N_SAMPLE])
 
 nlp = spacy.blank("nb")
 
-# the DocBin will store the example documents
-db = DocBin()
+ls_data: list[Task] = []
+
 for rows in result.fetchall():
     orgnrbed = rows[0]
-    oppgitt_adresse = rows[0]
-    funnet_gatenavn = rows[0]
-    doc = nlp.make_doc(oppgitt_adresse)
-    doc._.orgnrbed = orgnrbed
+    oppgitt_adresse = rows[1]
+    funnet_gatenavn = rows[2]
+    bedriftsnavn = rows[3]
 
-    match = re.search(funnet_gatenavn, oppgitt_adresse)
+    annotations: list[Annotation] = []
+
+    match = funnet_gatenavn and re.search(re.escape(funnet_gatenavn), oppgitt_adresse)
     if match:
-        span = doc.char_span(match.start(), match.end(), label="gatenavn")
-        ents = []
-        doc.ents = ents
-    db.add(doc)
-db.to_disk("/buckets/inndata/train.spacy")
+        annotations.append(
+            {
+                "result": [
+                    {
+                        "type": "labels",
+                        "value": {
+                            "start": match.start(),
+                            "end": match.end(),
+                            "labels": ["gatenavn"],
+                        },
+                        "from_name": "label",
+                        "to_name": "text",
+                    }
+                ]
+            }
+        )
+
+    ls_data.append(
+        {
+            "data": {
+                "text": oppgitt_adresse,
+                "ref_id": int(orgnrbed),
+                "meta_info": {"bedriftsnavn": bedriftsnavn},
+            },
+            "predictions": annotations,
+        }
+    )
+
+filpath = Path("/buckets/produkt/inndata/train.json")
+filpath.parent.mkdir(parents=True, exist_ok=True)
+
+with Path(filpath).open("w") as file:
+    json.dump(ls_data, file, ensure_ascii=False)
