@@ -1,0 +1,5 @@
+{"label": "POSTBOKS", "pattern": [{"LOWER": "postboks"}, {"REGEX": "^\\d{4}$"}]}
+{"label": "POSTBOKS", "pattern": [{"LOWER": "boks"}, {"REGEX": "^\\d{4}$"}]}
+{"label": "POSTBOKS", "pattern": [{"LOWER": {"REGEX": "^[p]\\.?[b]\\.?$"}}, {"REGEX": "^\\d{4}$"}]}
+{"label": "HUSNUMMER", "pattern": [{"REGEX": "^[1-9]\\d{0:4}$"}]}
+{"label": "HUSBOKSTAV", "pattern": [{"LOWER": {"REGEX": "^[abcdefghijklmnopqrstuvwxyzæøå]$"}}]}
