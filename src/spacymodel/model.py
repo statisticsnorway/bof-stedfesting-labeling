@@ -5,15 +5,15 @@ import os
 import random
 from datetime import datetime
 from pathlib import Path
-from typing import ClassVar, Iterable, NotRequired, Self, TypeAlias, TypedDict
+from typing import ClassVar, Iterable, Self
 
-from label_studio_sdk import ActionsEnum, Client, LastActionEnum
+from label_studio_sdk import ActionsEnum, Client
 import spacy
 from label_studio_ml.model import LabelStudioMLBase
 from spacy.cli.train import train
 from spacy.tokens import DocBin, Doc
-from tokenizer import customize_tokenizer
-
+from .tokenizer import customize_tokenizer
+from .typehints import Task
 # Constants
 
 # GPU ID's to use. -1 means use the CPU
@@ -42,42 +42,6 @@ SPANCAT_KEY = "sc"
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
-
-
-JsonDict: TypeAlias = """dict[
-    str, JsonDict | None | int | str | bool | list[JsonDict | None | int | str | bool]
-]"""
-
-
-class Annotation(TypedDict):
-    id: NotRequired[int]
-    result: list[JsonDict]
-    created_username: NotRequired[str]
-    created_ago: NotRequired[str]
-    completed_by: NotRequired[JsonDict]
-    task: NotRequired[JsonDict]
-    was_cancelled: NotRequired[bool]
-    ground_truth: NotRequired[bool]
-    created_at: NotRequired[str]
-    updated_at: NotRequired[str]
-    draft_created_at: NotRequired[str]
-    lead_time: NotRequired[float]
-    import_id: NotRequired[int | None]
-    last_action: NotRequired[LastActionEnum | None]
-    bulk_created: NotRequired[bool]
-    project: NotRequired[int]
-    updated_by: NotRequired[int]
-    parent_annotation: NotRequired[int | None]
-    parent_prediction: NotRequired[int | None]
-    last_created_by: NotRequired[int | None]
-
-
-class Task(TypedDict):
-    id: NotRequired[int]
-    data: JsonDict
-    annotations: NotRequired[list[Annotation]]
-    predictions: NotRequired[list[Annotation]]
-
 
 class SpacyModel(LabelStudioMLBase):
     TRAIN_EVENTS: ClassVar[list[ActionsEnum]] = ["START_TRAINING"]
@@ -130,7 +94,7 @@ class SpacyModel(LabelStudioMLBase):
         )
 
     def load(self):
-        model_dir = Path(__file__).resolve().parent
+        model_dir = Path(__file__).resolve().parents[2]
         fallback_dir = model_dir / "model-best"
 
         if PREDICTION_GPU_ID > -1:
@@ -390,3 +354,5 @@ def add_cat_to_doc(doc: Doc, annotation, label_dict):
 def doc_has_one_cat(doc: Doc):
     positive_cats = [cat for cat, val in doc.cats.items() if val == True]
     return len(positive_cats) == 1
+
+print(Path(__file__).resolve().parents[2])

@@ -1,11 +1,10 @@
 import json
 from pathlib import Path
 import re
-import spacy
 import duckdb
-from my_ml_backend.model import Annotation, Task
+from spacymodel.typehints import Annotation, Task
 
-N_SAMPLE = 4
+N_SAMPLE = 5
 SEED = 0.5
 
 query = r"""
@@ -13,7 +12,7 @@ WITH
     uttrek as (
         SELECT 
             situttak.orgnrbed,
-            concat_ws(' ', situttak.navn, situttak.karakt) as "bedriftsnavn"
+            concat_ws(' ', situttak.navn, situttak.karakt) as "bedriftsnavn",
             concat_ws(e'\n', situttak.f_adr1, situttak.f_adr2, situttak.f_adr3) as "oppgitt adresse", 
             stedfestet.gatenavn as "funnet gatenavn", 
             stedfestet.kobling[0:1] as kobling,
@@ -42,9 +41,7 @@ SELECT orgnrbed, "oppgitt adresse", "funnet gatenavn", "bedriftsnavn" FROM ranke
 duckdb.execute("SELECT SETSEED(?)", parameters=[SEED])
 result = duckdb.execute(query, parameters=[N_SAMPLE])
 
-nlp = spacy.blank("nb")
-
-ls_data: list[Task] = []
+ls_tasks: list[Task] = []
 
 for rows in result.fetchall():
     orgnrbed = rows[0]
@@ -73,7 +70,7 @@ for rows in result.fetchall():
             }
         )
 
-    ls_data.append(
+    ls_tasks.append(
         {
             "data": {
                 "text": oppgitt_adresse,
@@ -84,8 +81,10 @@ for rows in result.fetchall():
         }
     )
 
-filpath = Path("/buckets/produkt/inndata/train.json")
+print(f"Antall oppgaver er {len(ls_tasks)}")
+
+filpath = Path("/buckets/produkt/inndata/labelstudio-tasks/train.json")
 filpath.parent.mkdir(parents=True, exist_ok=True)
 
 with Path(filpath).open("w") as file:
-    json.dump(ls_data, file, ensure_ascii=False)
+    json.dump(ls_tasks, file, ensure_ascii=False)
