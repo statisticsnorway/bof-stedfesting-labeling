@@ -3167,6 +3167,21 @@ files = [
 ]
 
 [[package]]
+name = "nb_core_news_lg"
+version = "3.8.0"
+description = "Norwegian (Bokmål) pipeline optimized for CPU. Components: tok2vec, morphologizer, parser, lemmatizer (trainable_lemmatizer), senter, ner, attribute_ruler."
+optional = false
+python-versions = "*"
+groups = ["main"]
+files = [
+    {file = "nb_core_news_lg-3.8.0-py3-none-any.whl", hash = "sha256:b51ff093a10e19af203b1418b356968c59133d21b851ba7e492357841acca8c0"},
+]
+
+[package.source]
+type = "url"
+url = "https://github.com/explosion/spacy-models/releases/download/nb_core_news_lg-3.8.0/nb_core_news_lg-3.8.0-py3-none-any.whl"
+
+[[package]]
 name = "nest-asyncio"
 version = "1.6.0"
 description = "Patch asyncio to allow nested event loops"
@@ -6118,4 +6133,4 @@ type = ["pytest-mypy"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11"
-content-hash = "2584c3ed2891057d8b94bb193e3bfc620db7b4df77452bf8d2c656450a49f9fa"
+content-hash = "a197b3c5c7dc979bd0568e6a0ce5976c4005e79cd9565cdfba80245c6cd0c70b"

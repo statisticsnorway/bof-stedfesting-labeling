@@ -14,6 +14,8 @@ from spacy.cli.train import train
 from spacy.tokens import DocBin, Doc
 from .tokenizer import customize_tokenizer
 from .typehints import Task
+from importlib.resources import files
+
 # Constants
 
 # GPU ID's to use. -1 means use the CPU
@@ -42,6 +44,7 @@ SPANCAT_KEY = "sc"
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
+
 
 class SpacyModel(LabelStudioMLBase):
     TRAIN_EVENTS: ClassVar[list[ActionsEnum]] = ["START_TRAINING"]
@@ -193,10 +196,10 @@ class SpacyModel(LabelStudioMLBase):
         """This is where training happens: train your model given list of annotations,
         then returns dict with created links and resources
         """
-        model_dir = Path(__file__).resolve().parent
+        model_dir = Path("/buckets/produkt/ml_model/")
         checkpoint_name = datetime.now().strftime("%Y%m%d%H%M%S")
         checkpoint_dir = model_dir / "checkpoints" / checkpoint_name
-        config_path = model_dir / "config.cfg"
+        config_path = files(__package__) / "config.cfg"
 
         train_data_path = checkpoint_dir / "train.spacy"
         dev_data_path = checkpoint_dir / "dev.spacy"
@@ -237,7 +240,7 @@ class SpacyModel(LabelStudioMLBase):
                 torch.cuda.empty_cache()
             except ImportError:
                 pass
-
+        
         train(
             config_path,
             checkpoint_dir,
@@ -354,5 +357,3 @@ def add_cat_to_doc(doc: Doc, annotation, label_dict):
 def doc_has_one_cat(doc: Doc):
     positive_cats = [cat for cat, val in doc.cats.items() if val == True]
     return len(positive_cats) == 1
-
-print(Path(__file__).resolve().parents[2])
