@@ -40,6 +40,8 @@ LABEL_CONFIG: dict[str, list[str]] = {"ner": [], "spancat": ["label"], "textcat"
 # SpanGroup key to use for the spancat spans
 SPANCAT_KEY = "sc"
 
+MODEL_DIR = Path("/buckets/produkt/ml_model/")
+
 # END constants
 
 logger = logging.getLogger(__name__)
@@ -54,7 +56,7 @@ class SpacyModel(LabelStudioMLBase):
     LABEL_STUDIO_TOKEN = os.environ["LABEL_STUDIO_USER_TOKEN"]
 
     def __init__(self: Self, **kwargs):
-        super(SpacyModel, self).__init__(**kwargs)
+        super().__init__(**kwargs)
 
         self.model = self.load()
         self.model_version = (
@@ -97,8 +99,7 @@ class SpacyModel(LabelStudioMLBase):
         )
 
     def load(self):
-        model_dir = Path(__file__).resolve().parents[2]
-        fallback_dir = model_dir / "model-best"
+        fallback_dir = (MODEL_DIR / "latest-model").readlink()
 
         if PREDICTION_GPU_ID > -1:
             spacy.prefer_gpu(gpu_id=PREDICTION_GPU_ID)
@@ -196,16 +197,15 @@ class SpacyModel(LabelStudioMLBase):
         """This is where training happens: train your model given list of annotations,
         then returns dict with created links and resources
         """
-        model_dir = Path("/buckets/produkt/ml_model/")
         checkpoint_name = datetime.now().strftime("%Y%m%d%H%M%S")
-        checkpoint_dir = model_dir / "checkpoints" / checkpoint_name
+        checkpoint_dir = MODEL_DIR / "checkpoints" / checkpoint_name
         config_path = files(__package__) / "config.cfg"
 
         train_data_path = checkpoint_dir / "train.spacy"
         dev_data_path = checkpoint_dir / "dev.spacy"
         model_path = checkpoint_dir / "model-best"
-        latest_path = model_dir / "latest-model"
-        latest_path_tmp = model_dir / "latest-model-tmp"
+        latest_path = MODEL_DIR / "latest-model"
+        latest_path_tmp = MODEL_DIR / "latest-model-tmp"
 
         checkpoint_dir.mkdir(parents=True, exist_ok=True)
 
