@@ -36,6 +36,8 @@ Innlogging er spesielt tungvint.
 
 Gå så til siden "{dapla-tjeneste}.dapla.ssb.no/proxy/9090/user/login" for å logge inn. Bytt ut {dapla-tjeneste} med urlen til din Dapla-tjeneste. Brukernavnet er din SSB e-postadresse, og passordet er "labelstudio".
 
+![alt text](screenshot/labelstudio_login.png)
+
 Etter innloging blir du redirigert til feil side🫤.
 Åpne {dapla-tjeneste}.dapla.ssb.no/proxy/9090/ igjen.
 
