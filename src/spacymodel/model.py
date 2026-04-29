@@ -5,13 +5,19 @@ import os
 import random
 from datetime import datetime
 from pathlib import Path
-from typing import ClassVar, Iterable, Self
+from typing import ClassVar, Self, cast
+from collections.abc import Sequence, Iterable
 
 from label_studio_sdk import ActionsEnum, Client
+from label_studio_sdk.label_interface.objects import PredictionValue
+from label_studio_sdk.label_interface.region import Region
 import spacy
 from label_studio_ml.model import LabelStudioMLBase
 from spacy.cli.train import train
-from spacy.tokens import DocBin, Doc
+from spacy.tokens import DocBin, Doc, Span, SpanGroup
+from spacy.language import Language
+
+from label_studio_ml.response import ModelResponse, SingleTaskPredictions
 from .tokenizer import customize_tokenizer
 from .typehints import Task
 from importlib.resources import files
@@ -44,6 +50,8 @@ MODEL_DIR = Path("/buckets/produkt/ml_model/")
 
 # END constants
 
+npl_model: Language | None = None
+
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
 
@@ -55,17 +63,37 @@ class SpacyModel(LabelStudioMLBase):
     )
     LABEL_STUDIO_TOKEN = os.environ["LABEL_STUDIO_USER_TOKEN"]
 
-    def __init__(self: Self, **kwargs):
-        super().__init__(**kwargs)
-
-        self.model = self.load()
-        self.model_version = (
-            self.train_output["checkpoint"]
-            if "checkpoint" in self.train_output
-            else "fallback"
-        )
+    def setup(self: Self):
+        global npl_model
+        if npl_model is None:
+            self.npl_model = self.load()
+        else:
+            self.npl_model = npl_model
 
         logger.info("MODEL CHECKPOINT: %s", self.model_version)
+
+    def load(self, checkpoint_name: str | None = None) -> Language:
+        fallback_dir = (MODEL_DIR / "latest-model").readlink()
+
+        if PREDICTION_GPU_ID > -1:
+            spacy.prefer_gpu(gpu_id=PREDICTION_GPU_ID)
+
+        if (
+            checkpoint_name is not None
+            and (
+                model_dir := MODEL_DIR / "checkpoints" / checkpoint_name / "model-best"
+            ).is_dir()
+        ):
+            self.set("model_version", f"{self.__class__.__name__}:{checkpoint_name}")
+            return spacy.load(model_dir)
+
+        if fallback_dir.is_dir():
+            self.set(
+                "model_version", f"{self.__class__.__name__}:{fallback_dir.parent.name}"
+            )
+            return spacy.load(fallback_dir)
+
+        raise RuntimeError("Model have not been trained yet")
 
     def misc_labels(self: Self) -> dict[str, dict[str, str]]:
         map: dict[str, dict[str, str]] = {}
@@ -98,59 +126,53 @@ class SpacyModel(LabelStudioMLBase):
             self.parsed_label_config, LABEL_CONFIG["textcat"]
         )
 
-    def load(self):
-        fallback_dir = (MODEL_DIR / "latest-model").readlink()
-
-        if PREDICTION_GPU_ID > -1:
-            spacy.prefer_gpu(gpu_id=PREDICTION_GPU_ID)
-
-        if (
-            "model_path" in self.train_output
-            and Path(self.train_output["model_path"]).is_dir()
-        ):
-            return spacy.load(self.train_output["model_path"])
-        elif fallback_dir.is_dir():
-            return spacy.load(fallback_dir)
-
-        return None
-
     def predict(self, tasks, **kwargs):
         """This is where inference happens: model returns
         the list of predictions based on input list of tasks
         """
-        if not self.model:
-            logger.error("model has not been trained yet")
-            return {}
-
         ner_labels = self.ner_labels()
         spancat_labels = self.spancat_labels()
         textcat_labels = self.textcat_labels()
-        predictions = []
+        predictions: list[SingleTaskPredictions] = []
 
-        docs = self.model.pipe(
+        docs = self.npl_model.pipe(
             [t["data"]["text"] for t in tasks], batch_size=PREDICTION_BATCH_SIZE
         )
-        for doc in docs:
-            results = []
 
-            for e in doc.ents:
-                config = ner_labels[e.label_]
-                results.append(
-                    {
-                        "from_name": config["from_name"],
-                        "to_name": config["to_name"],
-                        "type": "labels",
-                        "value": {
-                            "start": e.start_char,
-                            "end": e.end_char,
-                            "text": e.text,
-                            "labels": [e.label_],
-                        },
-                    }
-                )
+        for doc in docs:
+            task_predictions: list[PredictionValue] = []
+            logger.debug(",".join(token.text for token in doc))
+
+            if doc.ents:
+                results= []
+
+                for e in doc.ents:
+                    config = ner_labels[e.label_]
+                    results.append(
+                        {
+                            "from_name": config["from_name"],
+                            "to_name": config["to_name"],
+                            "type": "labels",
+                            "value": {
+                                "start": e.start_char,
+                                "end": e.end_char,
+                                "text": e.text,
+                                "labels": [e.label_],
+                            },
+                        }
+                    )
+
+                task_predictions.append(PredictionValue(result=results, model_version=self.model_version))
 
             for spancat_key in doc.spans:
-                for span in doc.spans[spancat_key]:
+                
+                spangroup = cast(SpanGroup, doc.spans[spancat_key])
+                results= []
+
+                if not len(spangroup):
+                    continue
+
+                for span in spangroup:
                     config = spancat_labels[span.label_]
                     results.append(
                         {
@@ -166,25 +188,33 @@ class SpacyModel(LabelStudioMLBase):
                         }
                     )
 
+                score = spangroup.attrs["scores"].mean()
+                task_predictions.append(PredictionValue(result=results, score=score, model_version=self.model_version))
+
             choices = [
-                choice
+                (choice, score)
                 for choice, score in doc.cats.items()
                 if score >= TEXTCAT_SCORE_THRESHOLD
             ]
             if len(choices) > 0:
-                config = textcat_labels[choices[0]]
-                results.append(
+                choice, score = choices[0]
+                config = textcat_labels[choice]
+                results = [
                     {
                         "from_name": config["from_name"],
                         "to_name": config["to_name"],
                         "type": "choices",
                         "value": {"choices": choices},
                     }
+                ]
+
+                task_predictions.append(
+                    PredictionValue(result=results, score=score, model_version=self.model_version)
                 )
 
-            predictions.append({"model_version": self.model_version, "result": results})
+            predictions.append(task_predictions)
 
-        return predictions
+        return ModelResponse(predictions=predictions, model_version=self.model_version)
 
     def _get_tasks(self: Self, project_id: str) -> list[Task]:
         # download annotated tasks from Label Studio
@@ -193,10 +223,13 @@ class SpacyModel(LabelStudioMLBase):
         tasks = project.get_labeled_tasks()
         return tasks
 
-    def fit(self: Self, _, *, data, **kwargs):
+    def fit(self: Self, event, context, **kwargs):
         """This is where training happens: train your model given list of annotations,
         then returns dict with created links and resources
         """
+        if event not in self.TRAIN_EVENTS:
+            return
+
         checkpoint_name = datetime.now().strftime("%Y%m%d%H%M%S")
         checkpoint_dir = MODEL_DIR / "checkpoints" / checkpoint_name
         config_path = files(__package__) / "config.cfg"
@@ -209,9 +242,8 @@ class SpacyModel(LabelStudioMLBase):
 
         checkpoint_dir.mkdir(parents=True, exist_ok=True)
 
-        project_id = data["project"]["id"]
+        project_id = context["project"]["id"]
         tasks = self._get_tasks(project_id)
-        logger.debug(tasks)
 
         train_data, dev_data = split_tasks(tasks, EVAL_SPLIT)
 
@@ -240,7 +272,7 @@ class SpacyModel(LabelStudioMLBase):
                 torch.cuda.empty_cache()
             except ImportError:
                 pass
-        
+
         train(
             config_path,
             checkpoint_dir,
@@ -254,7 +286,8 @@ class SpacyModel(LabelStudioMLBase):
         latest_path_tmp.symlink_to(model_path)
         latest_path_tmp.replace(latest_path)
 
-        return {"model_path": model_path.__fspath__(), "checkpoint": checkpoint_name}
+        global npl_model
+        self.npl_model = npl_model = self.load(checkpoint_name)
 
 
 # Helper functions

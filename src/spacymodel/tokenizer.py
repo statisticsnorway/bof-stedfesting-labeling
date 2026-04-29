@@ -10,13 +10,15 @@ def customize_tokenizer(nlp):
     suffix_re = re.compile(
         r"""[\.,;:!?\)"»›”’'`´\\\/]$|(?<=\d)[ABCDEFGHIJKLMNOPQRSTUVWXYZÆØÅabcdefghijklmnopqrstuvwxyzæøå]$"""
     )
-    infix_re = re.compile(r"""[\\\/‐-—-&]""")
+    infix_re = re.compile(r"""[\\\/‐-—-&]|(?<=[ABCDEFGHIJKLMNOPQRSTUVWXYZÆØÅ])\.(?=[ABCDEFGHIJKLMNOPQRSTUVWXYZÆØÅ][abcdefghijklmnopqrstuvwxyzæøå])""")
     # Beholder vanlige forkortelser som ett token.
     abr = [
         "p.b.",
         "c.o.",
         "c/o",
         "c\\o",
+        "C/O",
+        "C\\O",
         "ved.",
         "att.",
         "att:",
