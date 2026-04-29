@@ -107,11 +107,6 @@ if __name__ == "__main__":
 
     app = init_app(
         model_class=SpacyModel,
-        model_dir=os.environ.get('MODEL_DIR', args.model_dir),
-        redis_queue=os.environ.get('RQ_QUEUE_NAME', 'default'),
-        redis_host=os.environ.get('REDIS_HOST', 'localhost'),
-        redis_port=os.environ.get('REDIS_PORT', 6379),
-        **kwargs
     )
 
     app.run(host=args.host, port=args.port, debug=args.debug)

@@ -6,3 +6,4 @@ __pycache__
 **/my_ml_backend/*/job_result.json
 checkpoints/
 latest-model/
+cache.db
