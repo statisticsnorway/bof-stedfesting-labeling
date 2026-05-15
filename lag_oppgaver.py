@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 import re
 import duckdb
-from spacymodel.typehints import Annotation, Task
+from spacymodel.typehints import Task, Prediction
 
 N_SAMPLE = 5
 SEED = 0.5
@@ -49,11 +49,11 @@ for rows in result.fetchall():
     funnet_gatenavn = rows[2]
     bedriftsnavn = rows[3]
 
-    annotations: list[Annotation] = []
+    predictions: list[Prediction] = []
 
     match = funnet_gatenavn and re.search(re.escape(funnet_gatenavn), oppgitt_adresse)
     if match:
-        annotations.append(
+        predictions.append(
             {
                 "result": [
                     {
@@ -66,7 +66,8 @@ for rows in result.fetchall():
                         "from_name": "label",
                         "to_name": "text",
                     }
-                ]
+                ],
+                "model_version": "pre-annotated"
             }
         )
 
@@ -77,7 +78,7 @@ for rows in result.fetchall():
                 "ref_id": int(orgnrbed),
                 "meta_info": {"bedriftsnavn": bedriftsnavn},
             },
-            "predictions": annotations,
+            "predictions": predictions,
         }
     )
 

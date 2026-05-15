@@ -31,9 +31,13 @@ class Annotation(TypedDict):
     last_created_by: NotRequired[int | None]
 
 
+class Prediction(TypedDict):
+    result: list[JsonDict]
+    model_version: str
+
 class Task(TypedDict):
     id: NotRequired[int]
     data: JsonDict
     annotations: NotRequired[list[Annotation]]
-    predictions: NotRequired[list[Annotation]]
+    predictions: NotRequired[list[Prediction]]
 

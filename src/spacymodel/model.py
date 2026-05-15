@@ -5,16 +5,15 @@ import os
 import random
 from datetime import datetime
 from pathlib import Path
-from typing import ClassVar, Self, cast
-from collections.abc import Sequence, Iterable
+from typing import ClassVar, Final, Self, cast
+from collections.abc import Iterable
 
 from label_studio_sdk import ActionsEnum, Client
 from label_studio_sdk.label_interface.objects import PredictionValue
-from label_studio_sdk.label_interface.region import Region
 import spacy
 from label_studio_ml.model import LabelStudioMLBase
 from spacy.cli.train import train
-from spacy.tokens import DocBin, Doc, Span, SpanGroup
+from spacy.tokens import DocBin, Doc, SpanGroup
 from spacy.language import Language
 
 from label_studio_ml.response import ModelResponse, SingleTaskPredictions
@@ -25,32 +24,30 @@ from importlib.resources import files
 # Constants
 
 # GPU ID's to use. -1 means use the CPU
-TRAIN_GPU_ID = -1
-PREDICTION_GPU_ID = -1
+TRAIN_GPU_ID: Final[int] = -1
+PREDICTION_GPU_ID: Final[int] = -1
 
 # Fraction of data to use for evaluation
-EVAL_SPLIT = 0.15
+EVAL_SPLIT: Final[float] = 0.15
 
 # Batch size for predictions
-PREDICTION_BATCH_SIZE = 16
+PREDICTION_BATCH_SIZE: Final[int] = 16
 
 # Score threshold for a category to be accepted
-TEXTCAT_SCORE_THRESHOLD = 0.5
+TEXTCAT_SCORE_THRESHOLD: Final[float] = 0.5
 
 # Multiple categories per doc?
-TEXTCAT_MULTI = False
+TEXTCAT_MULTI: Final[float] = False
 
 # Assign annotation groups to spacy components
-LABEL_CONFIG: dict[str, list[str]] = {"ner": [], "spancat": ["label"], "textcat": []}
+LABEL_CONFIG: Final[dict[str, list[str]]] = {"ner": [], "spancat": ["label"], "textcat": []}
 
 # SpanGroup key to use for the spancat spans
-SPANCAT_KEY = "sc"
+SPANCAT_KEY: Final[str] = "sc"
 
-MODEL_DIR = Path("/buckets/produkt/ml_model/")
+MODEL_DIR: Final[Path] = Path("/buckets/produkt/ml_model/")
 
 # END constants
-
-npl_model: Language | None = None
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
@@ -63,12 +60,13 @@ class SpacyModel(LabelStudioMLBase):
     )
     LABEL_STUDIO_TOKEN = os.environ["LABEL_STUDIO_USER_TOKEN"]
 
+    npl_model: Language | None = None
+
     def setup(self: Self):
-        global npl_model
-        if npl_model is None:
-            self.npl_model = self.load()
+        if type(self).npl_model is None:
+            self.npl_model = type(self).npl_model = self.load()
         else:
-            self.npl_model = npl_model
+            self.npl_model = type(self).npl_model
 
         logger.info("MODEL CHECKPOINT: %s", self.model_version)
 
@@ -286,8 +284,7 @@ class SpacyModel(LabelStudioMLBase):
         latest_path_tmp.symlink_to(model_path)
         latest_path_tmp.replace(latest_path)
 
-        global npl_model
-        self.npl_model = npl_model = self.load(checkpoint_name)
+        self.npl_model = type(self).npl_model = self.load()
 
 
 # Helper functions
