@@ -1,7 +1,7 @@
 import re
 from spacy.util import registry
 import spacy.tokenizer
-
+from spacy.symbols import ORTH, NORM
 
 def customize_tokenizer(nlp):
     prefix_re = re.compile(r"""^[\("“‘«‹']""")
@@ -10,16 +10,19 @@ def customize_tokenizer(nlp):
     suffix_re = re.compile(
         r"""[\.,;:!?\)"»›”’'`´\\\/]$|(?<=\d)[ABCDEFGHIJKLMNOPQRSTUVWXYZÆØÅabcdefghijklmnopqrstuvwxyzæøå]$"""
     )
-    infix_re = re.compile(r"""[\\\/‐-—-&]|(?<=[ABCDEFGHIJKLMNOPQRSTUVWXYZÆØÅ])\.(?=[ABCDEFGHIJKLMNOPQRSTUVWXYZÆØÅ][abcdefghijklmnopqrstuvwxyzæøå])""")
+    infix_re = re.compile(
+        r"""[\\\/‐-—-&]|(?<=[ABCDEFGHIJKLMNOPQRSTUVWXYZÆØÅ])\.(?=[ABCDEFGHIJKLMNOPQRSTUVWXYZÆØÅ][abcdefghijklmnopqrstuvwxyzæøå])"""
+    )
+
+    feilstavleser = {a: [{ORTH: a, NORM: "c/o"}] for a in (
+        "c.o.", "co/", "c\\o", "C/O", "C\\O", "CO/"
+    )}
+
     # Beholder vanlige forkortelser som ett token.
     abr = [
         "p.b.",
-        "c.o.",
-        "c/o",
-        "c\\o",
-        "C/O",
-        "C\\O",
         "ved.",
+        "c/o",
         "att.",
         "att:",
         "v/",
@@ -40,7 +43,7 @@ def customize_tokenizer(nlp):
         "gml.",
     ]
 
-    rules = {a: [{"ORTH": a}] for a in abr}
+    rules = {a: [{ORTH: a}] for a in abr} | feilstavleser
 
     # remove a suffix
     tokenizer = spacy.tokenizer.Tokenizer(
