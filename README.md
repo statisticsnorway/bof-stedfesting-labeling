@@ -7,7 +7,7 @@ Labelstudio brukes for å lage treningsdataene, og Spacy bruke som maskinlæring
 ## Starte dapla tjenste
 Før du kan starte opp en Dapla-tjenenste behøver du tilgang til [tjenestekatalogen "Postgresql PoC"][^1], i tillegg må du ha rollen "developer" i Dapla gruppa bof-stedfesting.
 
-I tjenestekatalogen "Postgresql PoC" kan du start en ny "Vscode-python-cloudsql" tjeneste. Før oppstart må dun endre følgende innstillinger:
+I tjenestekatalogen "Postgresql PoC" kan du start en ny "Vscode-python-cloudsql" tjeneste. Før oppstart må du endre følgende innstillinger:
 
 ![Daplalab tjenste innstillinger for "Vscode-python-cloudsql"](screenshot/daplalab_config.png)
 

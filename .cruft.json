@@ -1,0 +1,17 @@
+{
+  "template": "https://github.com/statisticsnorway/ssb-project-template-stat",
+  "commit": "f4e65906f8ee96999928837c117bc62a604c753c",
+  "checkout": null,
+  "context": {
+    "cookiecutter": {
+      "full_name": "Bjørn Lie Rapp",
+      "email": "bjorn.rapp@ssb.no",
+      "project_name": "bof-stedfesting-labeling",
+      "description": "Repo for making training data and training a ML address parser for addresses from the Central Coordinating Register for Legal Entities (CCR)",
+      "license_year": "2026",
+      "_template": "https://github.com/statisticsnorway/ssb-project-template-stat",
+      "_commit": "f4e65906f8ee96999928837c117bc62a604c753c"
+    }
+  },
+  "directory": null
+}

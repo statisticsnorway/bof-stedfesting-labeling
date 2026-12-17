@@ -1,10 +1,12 @@
 [project]
 name = "bof-stedfesting-labeling"
 version = "0.1.0"
-description = ""
+description = "Repo for making training data and training a ML address parser for addresses from the Central Coordinating Register for Legal Entities (CCR)"
 authors = [
     {name = "bjorn.rapp@ssb.no"}
 ]
+license = "MIT"
+license-files = ["LICENSE.md"]
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -20,11 +22,8 @@ dependencies = [
 [project.scripts]
 label-studio-ml = 'label_studio_ml.server:main'
 
-[tool.poetry]
-packages = [{include="spacymodel", from="src"}]
-
 [build-system]
-requires = ["poetry-core>=2.0.0,<3.0.0"]
+requires = ["poetry-core>=2.2.0"]
 build-backend = "poetry.core.masonry.api"
 
 [dependency-groups]
@@ -35,7 +34,22 @@ label-studio-ml-backend = [
     "flask (>2.3)",
     "colorama (>=0.4,<1.0)",
     "requests (>=2.31,<3.0)",
-    "semver (>=3.0.2,<3.1.0)",
     "label-studio-sdk (>=2.0.18,<3.0.0) ; python_version<'4.0'",
 ]
 
+[tool.poetry]
+requires-poetry = ">=2.2"
+packages = [{include="spacymodel", from="src"}]
+
+[tool.isort]
+profile = "black"
+force_single_line = true
+skip_gitignore = true
+# The line below is needed for jupyter notebooks stored as .py in percent format.
+# See https://github.com/PyCQA/isort/issues/1338 for details
+treat_comments_as_code = ["# %%"]
+
+[tool.jupytext]
+formats = "ipynb,auto:percent"
+notebook_metadata_filter = "jupytext.text_representation,-jupytext.text_representation.jupytext_version,-widgets,-varInspector"
+cell_metadata_filter = "-papermill,tags"
