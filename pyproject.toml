@@ -5,8 +5,8 @@ description = "Repo for making training data and training a ML address parser fo
 authors = [
     {name = "bjorn.rapp@ssb.no"}
 ]
-license = "MIT"
-license-files = ["LICENSE.md"]
+license = "MIT AND Apache-2.0"
+license-files = ["LICENSE.md", "src/label_studio_ml/LICENSE.txt"]
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
